@@ -1,0 +1,99 @@
+# Kubernetes deployment manifest for Copilot Ontology Firewall
+# Usage: kubectl apply -f k8s_deployment.yaml
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: copilot-firewall
+  labels:
+    app: copilot-ontology-firewall
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: copilot-ontology-firewall
+  namespace: copilot-firewall
+  labels:
+    app: copilot-ontology-firewall
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: copilot-ontology-firewall
+  template:
+    metadata:
+      labels:
+        app: copilot-ontology-firewall
+    spec:
+      containers:
+        - name: firewall
+          image: copilot-ontology-firewall:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: ONTOLOGY_PATH
+              value: /app/ontology/enterprise_contracts.ttl
+            - name: LOG_LEVEL
+              value: INFO
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          # Ontology is baked into the image. For custom ontology, use a ConfigMap or PV.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: copilot-ontology-firewall
+  namespace: copilot-firewall
+spec:
+  selector:
+    app: copilot-ontology-firewall
+  ports:
+    - port: 80
+      targetPort: 8000
+  type: ClusterIP
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: copilot-ontology-firewall-hpa
+  namespace: copilot-firewall
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: copilot-ontology-firewall
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80

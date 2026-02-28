@@ -1,0 +1,62 @@
+# Sample Copilot Studio Topic Flow - Contract Approval
+# This YAML describes the flow logic for integrating the Ontology Firewall
+# into a Copilot topic. Use as reference when building your topic.
+
+name: Contract Approval with Firewall
+description: Validates contract actions through Ontology Firewall before execution
+
+trigger:
+  - user says: "Approve contract {contract_id}"
+  - user says: "Execute contract {contract_id}"
+
+variables:
+  contract_id: ""
+  entity_type: "VendorContract"
+  current_state: ""
+  user_role: ""
+  entity_value: 0
+  validation_result: null
+
+steps:
+  - name: Get contract details
+    type: call_action
+    action: GetContract
+    inputs:
+      contract_id: "{{contract_id}}"
+    outputs:
+      current_state: "{{current_state}}"
+      entity_value: "{{entity_value}}"
+
+  - name: Validate with firewall
+    type: call_action
+    action: OntologyFirewall.validate
+    inputs:
+      entity_type: "{{entity_type}}"
+      entity_id: "{{contract_id}}"
+      current_state: "{{current_state}}"
+      action: "approve"  # or "execute" based on user intent
+      user_role: "{{user_role}}"
+      entity_value: "{{entity_value}}"
+    outputs:
+      validation_result: "{{response}}"
+
+  - name: Check validation result
+    type: condition
+    condition: "{{validation_result.approved}} == true"
+    true_branch:
+      - name: Execute approval
+        type: call_action
+        action: ApproveContract
+        inputs:
+          contract_id: "{{contract_id}}"
+      - name: Confirm to user
+        type: message
+        content: "Contract {{contract_id}} has been approved."
+
+    false_branch:
+      - name: Show rejection reason
+        type: message
+        content: "I cannot approve this contract. {{validation_result.reason}}"
+      - name: Suggest allowed actions
+        type: message
+        content: "You can try: {{validation_result.allowed_actions}}"

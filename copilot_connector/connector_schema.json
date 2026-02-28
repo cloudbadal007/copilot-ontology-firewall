@@ -1,0 +1,160 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Copilot Ontology Firewall",
+    "description": "Semantic validation API for Microsoft Copilot Studio. Validates AI agent actions against OWL ontology, state machine, and authorization rules.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://your-firewall.azurecontainerapps.io",
+      "description": "Your deployed firewall URL"
+    }
+  ],
+  "paths": {
+    "/validate": {
+      "post": {
+        "summary": "Validate an action",
+        "description": "Run three-stage validation (entity, state, authorization) on an AI agent action request.",
+        "operationId": "validate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["entity_type", "entity_id", "action", "user_role"],
+                "properties": {
+                  "entity_type": {
+                    "type": "string",
+                    "description": "OWL entity type (e.g., VendorContract)",
+                    "example": "VendorContract"
+                  },
+                  "entity_id": {
+                    "type": "string",
+                    "description": "Entity identifier",
+                    "example": "CONTRACT-2026-001"
+                  },
+                  "current_state": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Current state (null for new entities)",
+                    "example": "Approved"
+                  },
+                  "action": {
+                    "type": "string",
+                    "description": "Action to perform",
+                    "example": "approve"
+                  },
+                  "user_role": {
+                    "type": "string",
+                    "description": "User role",
+                    "example": "ProcurementManager"
+                  },
+                  "entity_value": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Monetary value for threshold checks",
+                    "example": 450000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "approved": { "type": "boolean" },
+                    "reason": { "type": "string" },
+                    "stage": { "type": "string" },
+                    "allowed_actions": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/allowed-actions": {
+      "get": {
+        "summary": "Get allowed actions",
+        "description": "Return actions the user can perform from the given state.",
+        "operationId": "getAllowedActions",
+        "parameters": [
+          {
+            "name": "entity_type",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "current_state",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "nullable": true }
+          },
+          {
+            "name": "user_role",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of allowed actions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entity_type": { "type": "string" },
+                    "current_state": { "type": "string", "nullable": true },
+                    "user_role": { "type": "string" },
+                    "allowed_actions": {
+                      "type": "array",
+                      "items": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Service health status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": { "type": "string" },
+                    "ontology_triples": { "type": "integer" },
+                    "ontology_path": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

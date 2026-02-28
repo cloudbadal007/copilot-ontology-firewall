@@ -1,0 +1,79 @@
+@prefix : <http://enterprise.example.org/hr#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# =============================================================================
+# Enterprise HR Ontology
+# Domain: Human Resources, Approvals, Leave, Onboarding
+# Used by: Copilot Ontology Firewall for HR-specific validation
+# =============================================================================
+
+:Ontology a owl:Ontology ;
+    rdfs:label "Enterprise HR Ontology" ;
+    rdfs:comment "Formal ontology for HR entity types, approval states, and roles." .
+
+# -----------------------------------------------------------------------------
+# Entity Types
+# -----------------------------------------------------------------------------
+
+:HRRequest a owl:Class ;
+    rdfs:label "HR Request" ;
+    rdfs:comment "Base type for HR-related requests requiring approval." .
+
+:LeaveRequest a owl:Class ;
+    rdfs:subClassOf :HRRequest ;
+    rdfs:label "Leave Request" ;
+    rdfs:comment "Employee leave request (PTO, sick leave, etc.)." .
+
+:ExpenseReport a owl:Class ;
+    rdfs:subClassOf :HRRequest ;
+    rdfs:label "Expense Report" ;
+    rdfs:comment "Expense report requiring manager approval." .
+
+:OnboardingRequest a owl:Class ;
+    rdfs:subClassOf :HRRequest ;
+    rdfs:label "Onboarding Request" ;
+    rdfs:comment "New hire onboarding workflow request." .
+
+# -----------------------------------------------------------------------------
+# States
+# -----------------------------------------------------------------------------
+
+:HRState a owl:Class ;
+    rdfs:label "HR Request State" .
+
+:Pending a :HRState ;
+    rdfs:label "Pending" .
+
+:Approved a :HRState ;
+    rdfs:label "Approved" .
+
+:Rejected a :HRState ;
+    rdfs:label "Rejected" .
+
+:Completed a :HRState ;
+    rdfs:label "Completed" .
+
+# -----------------------------------------------------------------------------
+# Roles
+# -----------------------------------------------------------------------------
+
+:HRRole a owl:Class ;
+    rdfs:label "HR Role" .
+
+:Employee a :HRRole ;
+    rdfs:label "Employee" .
+
+:Manager a :HRRole ;
+    rdfs:label "Manager" ;
+    :inheritsPermissionsOf :Employee .
+
+:HRDirector a :HRRole ;
+    rdfs:label "HR Director" ;
+    :inheritsPermissionsOf :Manager .
+
+:inheritsPermissionsOf a owl:ObjectProperty ;
+    rdfs:domain :HRRole ;
+    rdfs:range :HRRole .

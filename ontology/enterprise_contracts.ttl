@@ -1,0 +1,174 @@
+@prefix : <http://enterprise.example.org/contracts#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# =============================================================================
+# Enterprise Contracts Ontology
+# Domain: Procurement, Vendor Management, Legal Agreements
+# Used by: Copilot Ontology Firewall for semantic validation
+# =============================================================================
+
+:Ontology a owl:Ontology ;
+    rdfs:label "Enterprise Contracts Ontology" ;
+    rdfs:comment "Formal ontology for contract entity types, states, and roles. Enables semantic validation of AI agent actions." .
+
+# -----------------------------------------------------------------------------
+# Entity Types (OWL Classes)
+# -----------------------------------------------------------------------------
+
+# Base class for all contract types. Every contract in the system must be a subclass.
+:Contract a owl:Class ;
+    rdfs:label "Contract" ;
+    rdfs:comment "Base entity type for all contractual agreements. Subclasses define specific contract domains." .
+
+# Vendor purchase agreements (goods, materials, equipment).
+:VendorContract a owl:Class ;
+    rdfs:subClassOf :Contract ;
+    rdfs:label "Vendor Contract" ;
+    rdfs:comment "Contract with a vendor for purchase of goods or materials. Subject to procurement approval workflows." .
+
+# Service agreements (consulting, SaaS, professional services).
+:ServiceAgreement a owl:Class ;
+    rdfs:subClassOf :Contract ;
+    rdfs:label "Service Agreement" ;
+    rdfs:comment "Contract for services such as consulting, software-as-a-service, or professional engagements." .
+
+# Non-disclosure agreements.
+:NDA a owl:Class ;
+    rdfs:subClassOf :Contract ;
+    rdfs:label "NDA" ;
+    rdfs:comment "Non-disclosure agreement. Typically has simplified approval workflow." .
+
+# -----------------------------------------------------------------------------
+# Contract States (Instances)
+# -----------------------------------------------------------------------------
+
+:ContractState a owl:Class ;
+    rdfs:label "Contract State" ;
+    rdfs:comment "Enumeration of valid lifecycle states for a contract entity." .
+
+:Draft a :ContractState ;
+    rdfs:label "Draft" ;
+    rdfs:comment "Contract is being created or edited. Not yet submitted for review." .
+
+:InReview a :ContractState ;
+    rdfs:label "In Review" ;
+    rdfs:comment "Contract has been submitted and is under legal/business review." .
+
+:ReviewComplete a :ContractState ;
+    rdfs:label "Review Complete" ;
+    rdfs:comment "Review is done. Awaiting approval decision." .
+
+:Approved a :ContractState ;
+    rdfs:label "Approved" ;
+    rdfs:comment "Contract has been approved and is ready for execution." .
+
+:Executed a :ContractState ;
+    rdfs:label "Executed" ;
+    rdfs:comment "Contract has been signed and is in force. Terminal state." .
+
+:Rejected a :ContractState ;
+    rdfs:label "Rejected" ;
+    rdfs:comment "Contract was rejected during review or approval. Terminal state." .
+
+:Archived a :ContractState ;
+    rdfs:label "Archived" ;
+    rdfs:comment "Contract is no longer active. Terminal state." .
+
+# -----------------------------------------------------------------------------
+# Roles (Instances with Hierarchy)
+# -----------------------------------------------------------------------------
+
+:Role a owl:Class ;
+    rdfs:label "Role" ;
+    rdfs:comment "Organizational role that can perform actions on contracts. Hierarchy defined via inheritsPermissionsOf." .
+
+# Procurement chain: Analyst -> Manager -> Director
+:ProcurementAnalyst a :Role ;
+    rdfs:label "Procurement Analyst" ;
+    rdfs:comment "Entry-level procurement role. Can create and submit contracts, cannot approve." .
+
+:ProcurementManager a :Role ;
+    rdfs:label "Procurement Manager" ;
+    rdfs:comment "Mid-level procurement. Can approve contracts up to $500K, execute up to $250K." ;
+    :inheritsPermissionsOf :ProcurementAnalyst .
+
+:FinanceDirector a :Role ;
+    rdfs:label "Finance Director" ;
+    rdfs:comment "Senior finance role. Can approve any value, execute any contract, void contracts." ;
+    :inheritsPermissionsOf :ProcurementManager .
+
+# Parallel role: Legal
+:LegalCounsel a :Role ;
+    rdfs:label "Legal Counsel" ;
+    rdfs:comment "Legal review role. Separate permission chain from procurement. Can review and mark complete." .
+
+# -----------------------------------------------------------------------------
+# Properties
+# -----------------------------------------------------------------------------
+
+# Role A inherits all permissions of Role B. Used for hierarchy resolution.
+:inheritsPermissionsOf a owl:ObjectProperty ;
+    rdfs:domain :Role ;
+    rdfs:range :Role ;
+    rdfs:label "inherits permissions of" ;
+    rdfs:comment "Transitive: if A inherits B and B inherits C, A has permissions of both B and C." .
+
+# Role can perform Action (subject to value thresholds in auth_rules).
+:canPerformAction a owl:ObjectProperty ;
+    rdfs:domain :Role ;
+    rdfs:range :Action ;
+    rdfs:label "can perform action" ;
+    rdfs:comment "Declares that a role is authorized for an action. Thresholds applied at runtime." .
+
+# Action type (for ontology completeness; actual transitions in state_machine.py).
+:Action a owl:Class ;
+    rdfs:label "Action" ;
+    rdfs:comment "Action that can be performed on a contract. Valid actions depend on current state." .
+
+:create a :Action ;
+    rdfs:label "create" ;
+    rdfs:comment "Create a new contract entity. Only valid from null/None state." .
+
+:submit a :Action ;
+    rdfs:label "submit" ;
+    rdfs:comment "Submit contract for review. Transitions Draft -> InReview." .
+
+:complete_review a :Action ;
+    rdfs:label "complete_review" ;
+    rdfs:comment "Mark review as complete. Transitions InReview -> ReviewComplete." .
+
+:approve a :Action ;
+    rdfs:label "approve" ;
+    rdfs:comment "Approve the contract. Subject to value thresholds. Transitions to Approved." .
+
+:reject a :Action ;
+    rdfs:label "reject" ;
+    rdfs:comment "Reject the contract. Terminal transition to Rejected." .
+
+:execute a :Action ;
+    rdfs:label "execute" ;
+    rdfs:comment "Execute (sign) the contract. Subject to value thresholds. Transitions to Executed." .
+
+:archive a :Action ;
+    rdfs:label "archive" ;
+    rdfs:comment "Archive the contract. Terminal transition to Archived." .
+
+:void a :Action ;
+    rdfs:label "void" ;
+    rdfs:comment "Void a contract. Only FinanceDirector. Transitions to Archived." .
+
+# Data properties for contract metadata (used in validation context).
+:contractValue a owl:DatatypeProperty ;
+    rdfs:domain :Contract ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "contract value" ;
+    rdfs:comment "Monetary value of the contract. Used for approval threshold checks." .
+
+:currentState a owl:ObjectProperty ;
+    rdfs:domain :Contract ;
+    rdfs:range :ContractState ;
+    rdfs:label "current state" ;
+    rdfs:comment "Current lifecycle state of the contract." .

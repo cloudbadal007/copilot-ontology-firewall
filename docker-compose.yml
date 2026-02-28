@@ -1,0 +1,20 @@
+# Copilot Ontology Firewall - Local Development
+# Run: docker-compose up
+
+services:
+  firewall:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - ONTOLOGY_PATH=/app/ontology/enterprise_contracts.ttl
+      - LOG_LEVEL=INFO
+    volumes:
+      # Mount custom ontology for local development
+      - ./ontology:/app/ontology:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
